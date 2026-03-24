@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { 
@@ -12,14 +12,42 @@ import {
   Camera, 
   Figma,
   ArrowRight,
-  Mail
+  Mail,
+  CheckCircle,
+  Loader2
 } from 'lucide-react';
 import { worksData } from '../data/works';
 
 export default function Home() {
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    alert('This is a demo. Configure your own form backend to enable submissions.');
+    setFormStatus('sending');
+
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    formData.append('form-name', 'contact');
+
+    try {
+      const response = await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(formData as any).toString(),
+      });
+
+      if (response.ok) {
+        setFormStatus('success');
+        form.reset();
+        setTimeout(() => setFormStatus('idle'), 5000);
+      } else {
+        setFormStatus('error');
+        setTimeout(() => setFormStatus('idle'), 4000);
+      }
+    } catch {
+      setFormStatus('error');
+      setTimeout(() => setFormStatus('idle'), 4000);
+    }
   };
 
   return (
@@ -292,7 +320,9 @@ export default function Home() {
           </div>
 
           <div className="glass-card p-8 rounded-3xl">
-            <form className="space-y-6" onSubmit={handleSubmit}>
+            <form name="contact" method="POST" className="space-y-6" onSubmit={handleSubmit}>
+              <input type="hidden" name="form-name" value="contact" />
+              <p className="hidden"><label>Don't fill this out: <input name="bot-field" /></label></p>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-on-surface/70">您的称呼</label>
                 <input 
@@ -324,12 +354,34 @@ export default function Home() {
                 ></textarea>
               </div>
 
+              {formStatus === 'success' && (
+                <div className="flex items-center space-x-2 text-green-400 bg-green-400/10 rounded-xl px-4 py-3">
+                  <CheckCircle className="w-5 h-5" />
+                  <span className="text-sm font-medium">信息已发送成功！我会尽快回复您。</span>
+                </div>
+              )}
+              {formStatus === 'error' && (
+                <div className="text-red-400 bg-red-400/10 rounded-xl px-4 py-3 text-sm font-medium">
+                  发送失败，请稍后再试或直接发送邮件。
+                </div>
+              )}
+
               <button 
                 type="submit"
-                className="w-full py-4 bg-primary text-surface font-bold rounded-xl hover:bg-white transition-colors flex items-center justify-center space-x-2 group"
+                disabled={formStatus === 'sending'}
+                className="w-full py-4 bg-primary text-surface font-bold rounded-xl hover:bg-white transition-colors flex items-center justify-center space-x-2 group disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <span>发送信息</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                {formStatus === 'sending' ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>发送中...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>发送信息</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </>
+                )}
               </button>
             </form>
           </div>
